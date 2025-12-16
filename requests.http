@@ -1,0 +1,144 @@
+@baseUrl = http://localhost:4000
+@inviteCode = MY_ADMIN_CODE
+
+### Health (should be 200)
+GET {{baseUrl}}/
+
+
+### Register ADMIN (201)  (If already exists -> 409 is OK)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Admin User",
+  "email": "admin1@test.com",
+  "password": "Password123!",
+  "role": "admin",
+  "adminInviteCode": "{{inviteCode}}"
+}
+
+### Register USER (201)  (If already exists -> 409 is OK)
+POST {{baseUrl}}/auth/register
+Content-Type: application/json
+
+{
+  "name": "Regular User",
+  "email": "user1@test.com",
+  "password": "Password123!"
+}
+
+
+
+### Login ADMIN (200) -> token
+# @name loginAdmin
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "admin1@test.com",
+  "password": "Password123!"
+}
+
+### Store ADMIN token
+@adminToken = {{loginAdmin.response.body.token}}
+
+### Login USER (200) -> token
+# @name loginUser
+POST {{baseUrl}}/auth/login
+Content-Type: application/json
+
+{
+  "email": "user1@test.com",
+  "password": "Password123!"
+}
+
+### Store USER token
+@userToken = {{loginUser.response.body.token}}
+
+
+
+
+### Create task as ADMIN (should be 201)
+# @name createTask
+POST {{baseUrl}}/tasks
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "First task",
+  "description": "Created via REST Client",
+  "dueDate": "2025-12-20",
+  "status": "pending"
+}
+
+### Save created task id
+@taskId = {{createTask.response.body._id}}
+
+### Create task as USER (should be 403 Forbidden)
+POST {{baseUrl}}/tasks
+Authorization: Bearer {{userToken}}
+Content-Type: application/json
+
+{
+  "title": "User should not create this",
+  "description": "RBAC test",
+  "dueDate": "2025-12-21",
+  "status": "pending"
+}
+
+
+
+### Get all tasks as USER (should be 200)
+GET {{baseUrl}}/tasks
+Authorization: Bearer {{userToken}}
+
+### Get single task by id as USER (should be 200)
+GET {{baseUrl}}/tasks/{{taskId}}
+Authorization: Bearer {{userToken}}
+
+
+
+### Search + filter (should be 200)
+GET {{baseUrl}}/tasks?q=First&status=pending&sort=dueDate&page=1&limit=5
+Authorization: Bearer {{userToken}}
+
+
+### Update task as ADMIN (should be 200)
+PUT {{baseUrl}}/tasks/{{taskId}}
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "status": "completed"
+}
+
+### Delete task as ADMIN (should be 204)
+DELETE {{baseUrl}}/tasks/{{taskId}}
+Authorization: Bearer {{adminToken}}
+
+
+
+### Missing token (should be 401)
+GET {{baseUrl}}/tasks
+
+### Invalid token (should be 401)
+GET {{baseUrl}}/tasks
+Authorization: Bearer not-a-real-token
+
+### Validation error (should be 400)
+POST {{baseUrl}}/tasks
+Authorization: Bearer {{adminToken}}
+Content-Type: application/json
+
+{
+  "title": "",
+  "dueDate": "not-a-date"
+}
+
+### Invalid ID format (should be 400)
+GET {{baseUrl}}/tasks/123
+Authorization: Bearer {{userToken}}
+
+### Not found (valid ObjectId but not existing) (should be 404)
+GET {{baseUrl}}/tasks/507f1f77bcf86cd799439011
+Authorization: Bearer {{userToken}}
